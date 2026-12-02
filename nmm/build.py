@@ -142,7 +142,7 @@ def page(path, title, meta, body, schemas, og_img="hero", priority="0.8"):
     depth = path.count("/")
     r = "../" * depth
     canonical = f"{SITE_URL}/{path}"
-    robots = "noindex, nofollow" if STAGING else "index, follow, max-image-preview:large"
+    robots = "noindex, nofollow" if (STAGING or path == "thank-you/") else "index, follow, max-image-preview:large"
     banner = '<div class="staging-bar">STAGING SITE: not indexed by search engines</div>' if STAGING else ""
     ld = "\n".join(f'<script type="application/ld+json">{json.dumps(s, ensure_ascii=False)}</script>' for s in schemas)
     doc = f"""<!DOCTYPE html>
@@ -205,6 +205,34 @@ def city_links(r, exclude=None, home=True):
     return f'<ul class="pill-list">{"".join(items)}</ul>'
 
 
+def quote_form(r, service=None, city=None, compact=False, title="Get a Free Quote"):
+    def opts(items, sel, first):
+        out = f"<option value=\"\">{first}</option>"
+        for i in items:
+            out += f'<option{" selected" if i == sel else ""}>{i}</option>'
+        return out
+    svc = opts([s["name"] for s in SERVICES] + ["Other / not sure"], service, "Choose a service")
+    cty = opts(["Norwalk"] + [c["name"] for c in CITIES] + ["Other"], city, "Choose your city")
+    msg = "" if compact else '<label>What\'s going on? <span class="opt">(optional)</span><textarea name="message" rows="3" placeholder="Noises, warning lights, when it started..."></textarea></label>'
+    return f"""<form class="quote-form{' compact' if compact else ''}" action="https://formsubmit.co/{FORM_EMAIL}" method="POST">
+  <p class="form-title">{title}</p>
+  <p class="form-sub">Fast response. No obligation.</p>
+  <div class="row2"><label>Name<input name="name" autocomplete="name" required></label>
+  <label>Phone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required></label></div>
+  <label>Vehicle (year, make, model)<input name="vehicle" placeholder="e.g. 2015 Honda Civic" required></label>
+  <div class="row2"><label>Service<select name="service" required>{svc}</select></label>
+  <label>City<select name="city" required>{cty}</select></label></div>
+  {msg}
+  <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <input type="hidden" name="_subject" value="New quote request - {BRAND}">
+  <input type="hidden" name="_template" value="table">
+  <input type="hidden" name="_captcha" value="false">
+  <input type="hidden" name="_next" value="{SITE_URL}/thank-you/">
+  <button class="btn btn-call btn-lg btn-block" type="submit">Get My Free Quote</button>
+  <p class="form-note">Prefer to talk? Call <a href="tel:{PHONE_TEL}">{PHONE}</a></p>
+</form>"""
+
+
 TRUST = f"""<ul class="trust">
 <li><b>We come to you</b><span>Home, work or parking lot</span></li>
 <li><b>No tow truck</b><span>Save time and money</span></li>
@@ -238,11 +266,14 @@ def build_home():
 <section class="hero">
   {img("hero", "hero-img", eager=True, sizes="100vw")}
   <div class="hero-overlay"></div>
-  <div class="wrap hero-content">
-    <p class="eyebrow">Mobile auto repair &bull; {CITY}, {STATE} {ZIP}</p>
-    <h1>Mobile Mechanic in Norwalk, CA</h1>
-    <p class="lead">Brakes, batteries, diagnostics, oil changes and more, done at your home, office or roadside. No tow truck and no waiting room.</p>
-    <div class="hero-ctas">{tel_link("btn btn-call btn-lg")}<a class="btn btn-ghost btn-lg" href="{r}contact/">Get a Free Quote</a></div>
+  <div class="wrap hero-content hero-grid">
+    <div>
+      <p class="eyebrow">Mobile auto repair &bull; {CITY}, {STATE} {ZIP}</p>
+      <h1>Mobile Mechanic in Norwalk, CA</h1>
+      <p class="lead">Brakes, batteries, diagnostics, oil changes and more, done at your home, office or roadside. No tow truck and no waiting room.</p>
+      <div class="hero-ctas">{tel_link("btn btn-call btn-lg")}<a class="btn btn-ghost btn-lg" href="#quote">Get a Free Quote</a></div>
+    </div>
+    <div id="quote" class="hero-form">{quote_form(r, compact=True, title="Get a Free Quote in Minutes")}</div>
   </div>
 </section>
 <div class="wrap">{TRUST}</div>
@@ -338,7 +369,7 @@ def build_service(s):
     <p class="eyebrow">Mobile service &bull; {CITY}, {STATE}</p>
     <h1>{s["name"]} in Norwalk, CA</h1>
     <p class="lead">{esc(s["short"])} We come to you.</p>
-    <div class="hero-ctas">{tel_link("btn btn-call btn-lg")}<a class="btn btn-outline btn-lg" href="{r}contact/">Request a Quote</a></div>
+    <div class="hero-ctas">{tel_link("btn btn-call btn-lg")}<a class="btn btn-outline btn-lg" href="#quote">Request a Quote</a></div>
   </div>
   <div>{img(s["img"], "rounded", eager=True)}</div>
 </div></section>
@@ -355,6 +386,7 @@ def build_service(s):
   <p>We provide {s["name"].lower()} throughout Norwalk ({NORWALK_ZIPS}) and these nearby cities:</p>
   {"<ul class='pill-list'>" + "".join(f'<li><a href="{r}service-areas/{c["slug"]}/">{s["name"]} in {c["name"]}</a></li>' for c in CITIES) + "</ul>"}
 </div></section>
+<section class="section alt" id="quote"><div class="wrap narrow-form">{quote_form(r, service=s["name"], title=f'Get a {s["name"]} Quote')}</div></section>
 {faq_html(s["faqs"], f'{s["name"]} FAQs')}
 <section class="section alt"><div class="wrap">
   <h2 class="center">Other mobile repair services</h2>
@@ -406,7 +438,7 @@ def build_city(c):
     <p class="eyebrow">Serving {n}, CA {c["zips"]}</p>
     <h1>Mobile Mechanic in {n}, CA</h1>
     <p class="lead">On-site car repair at your home, work or roadside in {n}. No tow truck, no waiting room, and an upfront quote before we start.</p>
-    <div class="hero-ctas">{tel_link("btn btn-call btn-lg")}<a class="btn btn-outline btn-lg" href="{r}contact/">Request a Quote</a></div>
+    <div class="hero-ctas">{tel_link("btn btn-call btn-lg")}<a class="btn btn-outline btn-lg" href="#quote">Request a Quote</a></div>
   </div>
   <div>{img(c["img"], "rounded", eager=True)}</div>
 </div></section>
@@ -421,6 +453,7 @@ def build_city(c):
   <h2>Mobile repair services we offer in {n}</h2>
   <ul class="svc-list">{svc}</ul>
 </div></section>
+<section class="section" id="quote"><div class="wrap narrow-form">{quote_form(r, city=n, title=f"Get a Free Quote in {n}")}</div></section>
 {faq_html(faqs, f"{n} mobile mechanic FAQs")}
 <section class="section alt"><div class="wrap">
   <h2 class="center">Other nearby cities we serve</h2>
@@ -470,9 +503,6 @@ def build_about():
 
 def build_contact():
     crumbs = [("Home", ""), ("Contact Us", "contact/")]
-    opts = "".join(f"<option>{s['name']}</option>" for s in SERVICES)
-    cities = "".join(f"<option>{c['name']}</option>" for c in CITIES)
-
     def body(r):
         return f"""
 {breadcrumbs_html(r, crumbs)}
@@ -490,24 +520,25 @@ def build_contact():
     {img("handoff", "rounded")}
   </div>
   <div class="box">
-    <h2>Request a quote</h2>
-    <!-- Replace YOUR_FORM_ID with a free Formspree form ID (formspree.io) so submissions reach your email. -->
-    <form class="quote-form" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
-      <label>Name<input name="name" autocomplete="name" required></label>
-      <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
-      <label>Email<input name="email" type="email" autocomplete="email"></label>
-      <label>Vehicle (year, make, model)<input name="vehicle" required></label>
-      <label>Service needed<select name="service"><option>Not sure / diagnostics</option>{opts}<option>Other</option></select></label>
-      <label>City<select name="city"><option>Norwalk</option>{cities}<option>Other</option></select></label>
-      <label>What's going on?<textarea name="message" rows="4"></textarea></label>
-      <input type="hidden" name="_subject" value="New quote request - {BRAND}">
-      <button class="btn btn-call btn-lg" type="submit">Send Request</button>
-    </form>
+    {quote_form(r, title="Request a Quote")}
   </div>
 </div></section>"""
     page("contact/", f"Contact Us | Mobile Mechanic Norwalk CA | {PHONE}",
          f"Contact {BRAND} for a quote on mobile car repair in Norwalk, CA and nearby cities. Call {PHONE} or send a request online.",
          body, [business_schema(), breadcrumb_schema(crumbs)], og_img="handoff", priority="0.7")
+
+
+def build_thanks():
+    def body(r):
+        return f"""
+<section class="section"><div class="wrap narrow center">
+  <h1>Thanks! We got your request.</h1>
+  <p class="lead">We'll call you back shortly with a quote. Need help right now? Call us.</p>
+  <p>{tel_link("btn btn-call btn-lg")}</p>
+  <p><a href="{r}">Back to the homepage</a></p>
+</div></section>"""
+    page("thank-you/", f"Thank You | {BRAND}", "Thanks for your quote request.", body, [], priority="0.1")
+    PAGES.pop()  # keep out of sitemap
 
 
 def build_404():
@@ -546,6 +577,7 @@ def main():
         build_city(c)
     build_about()
     build_contact()
+    build_thanks()
     build_404()
     build_meta_files()
     print(f"Built {len(PAGES)} pages -> {OUT} ({'STAGING' if STAGING else 'PRODUCTION'}, {SITE_URL})")
