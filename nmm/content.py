@@ -4,6 +4,10 @@ BRAND = "Norwalk Mobile Mechanic"
 PHONE = "555-555-555"          # placeholder - swap for the tracking number when the site is rented
 PHONE_TEL = "555555555"
 EMAIL = "info@example.com"      # placeholder
+# Quote forms are sent by FormSubmit (formsubmit.co) to this address.
+# After the first test submission, FormSubmit emails an activation link plus a random alias -
+# paste that alias here (e.g. "a1b2c3d4e5...") to hide the real email from page source.
+FORM_EMAIL = "gopaderna@gmail.com"
 HOURS = "Mon–Sat 7:00am–7:00pm"
 HOURS_SCHEMA = ["Mo-Sa 07:00-19:00"]
 CITY, STATE, ZIP = "Norwalk", "CA", "90650"
